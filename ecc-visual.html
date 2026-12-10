@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>타원곡선암호 그림 설명</title>
+<meta name="claude:search" content="타원곡선암호(ECC)를 그림으로 설명하는 인터랙티브 해설 페이지. 실수 위 곡선에서 점 P, Q를 끌어 점 덧셈을 직접 해 보고, 유한체 위에서 k·G가 흩어지는 모습을 슬라이더로 확인한다. ECDH 키 교환 흐름도와 RSA 대비 키 길이 막대그래프도 담았다. 수학 시각화 교재와 비슷한 형태.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분한 교재, 수식보다 그림이 먼저 말한다
+   IDEA: 손으로 끌어 보는 수학 실험 노트
+   PICTURE: 점 P, Q를 드래그하면 직선·교점·반사가 실시간으로 그려지는 곡선
+   COLOUR and TYPE: ice #dff1f7 / ink #06222e / hot pink #ff2e7e, Space Grotesk + Inter + Noto Sans KR
+   LAYOUT: 단계별 밴드 4개, 각 밴드는 큰 그림 + 옆 설명, 600px 아래에선 세로로 */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#c4e3ee,#0d3343);--mute:light-dark(#3d6170,#8fb6c4);--pink:#ff2e7e;--line:light-dark(#9cc6d4,#24505f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;word-break:keep-all;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3.2vw,32px)}
+p{margin:.5em 0;max-width:62ch}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.band+.band{border-top:1px solid var(--line)}
+.wrap{max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:start}
+.fig{position:relative;min-height:420px;background:var(--soft);border-radius:14px;touch-action:none}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ff{min-height:400px}
+.note{font-size:14px;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{font:600 15px Inter,"Noto Sans KR",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.readout{font:500 15px "Space Grotesk",monospace;background:var(--soft);border-radius:10px;padding:12px 14px;white-space:pre-wrap}
+.readout b{color:var(--pink)}
+input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
+.big{font:600 clamp(28px,4vw,40px)/1 "Space Grotesk",sans-serif}
+.big span{color:var(--pink)}
+ol{padding-left:1.2em}li{margin:.35em 0}
+.bars{display:grid;gap:14px;margin-top:10px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.track{display:grid;gap:4px}
+.r,.e{height:22px;border-radius:5px;display:flex;align-items:center;padding-left:8px;font:600 13px Inter,sans-serif;white-space:nowrap}
+.r{background:var(--line);color:var(--ink)}.e{background:var(--pink);color:#fff}
+.dh{width:100%;min-width:600px;height:auto;max-width:760px;display:block}
+.scroll{overflow-x:auto}figure{margin:0}figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:6px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{min-height:340px}.bar{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap grid">
+  <div>
+    <h1>점을 더해서 만드는 암호</h1>
+    <p>타원곡선 위의 두 점 P, Q를 잇는 직선은 곡선과 꼭 한 점에서 더 만납니다. 그 점을 x축에 대해 뒤집은 점이 <b>P + Q</b>입니다. 이 덧셈 규칙 하나가 ECC 전체의 바탕입니다.</p>
+    <p class="note">곡선: y² = x³ − x + 1 · 분홍 점 P, Q를 끌어 보세요.</p>
+    <div class="btns">
+      <button id="mAdd" aria-pressed="true">P + Q</button>
+      <button id="mDbl" aria-pressed="false">P + P (두 배)</button>
+    </div>
+    <div class="readout" id="ro"></div>
+    <ol class="note">
+      <li>P와 Q를 지나는 직선을 긋는다 (두 배는 P에서의 접선)</li>
+      <li>곡선과 만나는 세 번째 점 R을 찾는다</li>
+      <li>R을 위아래로 뒤집으면 P + Q</li>
+    </ol>
+  </div>
+  <div class="fig" id="cf" style="order:-1"><svg id="cs" role="img" aria-label="실수 위 타원곡선에서 P와 Q를 잇는 직선, 세 번째 교점 R, 그 반사점 P+Q"></svg></div>
+</div></section>
+
+<section class="band"><div class="wrap grid">
+  <div class="fig ff" id="ff"><svg id="fs" role="img" aria-label="mod 17 유한체 위의 곡선 점 18개와 k·G의 위치"></svg></div>
+  <div>
+    <h2>실제 암호에서는 점이 흩어진다</h2>
+    <p>암호에서는 실수 대신 <b>mod p</b> 세계를 씁니다. 곡선은 매끄러운 선이 아니라 격자 위 점들이 되고, 덧셈 공식은 같습니다.</p>
+    <p class="note">곡선: y² = x³ + 2x + 2 (mod 17) · 기준점 G = (5, 1) · 위수 19</p>
+    <label for="k" class="note">k를 바꿔 보세요</label>
+    <input type="range" id="k" min="1" max="19" value="1">
+    <div class="big" id="kv"></div>
+    <p>k·G는 G를 k번 더한 점입니다. k가 1 늘 때마다 점이 <b>예측할 수 없는 곳으로 뜁니다</b>. 그래서 k·G 계산은 쉽지만, 결과 점만 보고 k를 되찾는 일(ECDLP)은 실제 크기(p ≈ 2²⁵⁶)에서 사실상 불가능합니다.</p>
+    <div class="key"><span><i style="background:var(--pink)"></i>현재 k·G</span><span><i style="background:var(--ink)"></i>지나온 점</span><span><i style="background:var(--line)"></i>곡선의 다른 점</span></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>그래서 키 교환이 된다 (ECDH)</h2>
+  <p>개인키는 숫자 k, 공개키는 점 k·G입니다. 위 장난감 곡선으로 실제 계산한 값입니다.</p>
+  <figure>
+    <div class="scroll"><svg class="dh" viewBox="0 0 760 330" role="img" aria-label="Alice와 Bob이 공개키만 교환하고 같은 공유 비밀 점을 얻는 ECDH 흐름" id="dh"></svg></div>
+    <figcaption>도청자는 aG와 bG를 모두 보지만, a나 b를 모르면 abG를 만들 수 없습니다. 실제로는 X25519 같은 256비트 곡선을 씁니다.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band"><div class="wrap grid">
+  <div>
+    <h2>같은 보안, 훨씬 짧은 키</h2>
+    <p>RSA는 지수 시간보다 빠른 인수분해 공격이 있어 키가 빠르게 길어집니다. 일반적인 타원곡선에는 그런 공격이 알려져 있지 않습니다.</p>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div>
+    <h2>깨지는 곳은 수학이 아니라 구현</h2>
+    <ol>
+      <li><b>서명 nonce 재사용</b> — ECDSA에서 같은 k를 두 번 쓰면 개인키가 바로 계산됩니다 (PS3 서명키 유출).</li>
+      <li><b>곡선 밖 점 미검증</b> — 받은 점이 곡선 위인지 확인하지 않으면 약한 곡선으로 유도당합니다.</li>
+      <li><b>타이밍 누출</b> — 키 비트마다 계산 시간이 다르면 시간만 재서 키를 알아냅니다.</li>
+      <li><b>양자컴퓨터</b> — Shor 알고리즘은 ECDLP를 풉니다. 현재는 X25519 + ML-KEM 하이브리드로 이행 중입니다.</li>
+    </ol>
+  </div>
+</div></section>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- 1. 실수 곡선 ---------- */
+const A=-1,B=1,f=x=>x**3+A*x+B;
+let root=-1.3247;for(let i=0;i<40;i++)root-=f(root)/(3*root*root+A);
+const st={P:{x:-1.1,s:1},Q:{x:0.4,s:1},dbl:false,drag:null};
+const cs=document.getElementById('cs'),ro=document.getElementById('ro');
+const yOf=p=>p.s*Math.sqrt(Math.max(0,f(p.x)));
+let view;
+function mapper(W,H){
+  const x0=-2.6,x1=3.4,sx=W/(x1-x0),ys=(H/sx)/2;
+  return{X:x=>(x-x0)*sx,Y:y=>H/2-y*sx,ix:px=>px/sx+x0,iy:py=>(H/2-py)/sx,x0,x1,ys};
+}
+function addR(P,Q,dbl){
+  const x1=P.x,y1=yOf(P);let x2,y2,l;
+  if(dbl){if(Math.abs(y1)<1e-6)return null;l=(3*x1*x1+A)/(2*y1);x2=x1;y2=y1}
+  else{x2=Q.x;y2=yOf(Q);if(Math.abs(x2-x1)<1e-6)return null;l=(y2-y1)/(x2-x1)}
+  const x3=l*l-x1-x2,ry=l*(x3-x1)+y1;
+  return{l,x1,y1,x3,ry,y3:-ry};
+}
+function drawCurve(){
+  const W=cs.clientWidth,H=cs.clientHeight;if(!W)return;
+  const m=view=mapper(W,H),ink=css('--ink'),pink=css('--pink'),line=css('--line'),mute=css('--mute');
+  let up='',dn='';
+  for(let i=0;i<=300;i++){const x=root+(m.x1-root)*(i/300)**1.6,y=Math.sqrt(Math.max(0,f(x)));up+=(i?'L':'M')+m.X(x)+','+m.Y(y);dn+=(i?'L':'M')+m.X(x)+','+m.Y(-y)}
+  const r=addR(st.P,st.Q,st.dbl);let g='';
+  g+=`<line x1="0" y1="${m.Y(0)}" x2="${W}" y2="${m.Y(0)}" stroke="${line}"/><line x1="${m.X(0)}" y1="0" x2="${m.X(0)}" y2="${H}" stroke="${line}"/>`;
+  g+=`<path d="${up}${dn}" fill="none" stroke="${ink}" stroke-width="2.5"/>`;
+  const dot=(x,y,c,lab,rad=7,dx=12,dy=-12)=>`<circle cx="${m.X(x)}" cy="${m.Y(y)}" r="${rad}" fill="${c}" stroke="${css('--bg')}" stroke-width="2"/><text x="${m.X(x)+dx}" y="${m.Y(y)+dy}" fill="${c}" font-family="Space Grotesk,sans-serif" font-size="15" font-weight="600">${lab}</text>`;
+  let txt;
+  if(r){
+    const L=x=>r.y1+r.l*(x-r.x1);
+    g+=`<line x1="0" y1="${m.Y(L(m.ix(0)))}" x2="${W}" y2="${m.Y(L(m.ix(W)))}" stroke="${mute}" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+    g+=`<line x1="${m.X(r.x3)}" y1="${m.Y(r.ry)}" x2="${m.X(r.x3)}" y2="${m.Y(r.y3)}" stroke="${pink}" stroke-width="2" stroke-dasharray="3 4"/>`;
+    g+=dot(r.x3,r.ry,mute,'R',6);
+    g+=dot(r.x3,r.y3,pink,st.dbl?'2P':'P+Q',9);
+    const off=Math.abs(r.y3)>m.ys||r.x3>m.x1;
+    txt=`λ (기울기) = ${r.l.toFixed(3)}\nR   = (${r.x3.toFixed(2)}, ${r.ry.toFixed(2)})\n<b>${st.dbl?'2P':'P+Q'} = (${r.x3.toFixed(2)}, ${r.y3.toFixed(2)})</b>${off?'\n(결과가 화면 밖에 있습니다)':''}`;
+  }else{
+    g+=`<line x1="${m.X(st.P.x)}" y1="0" x2="${m.X(st.P.x)}" y2="${H}" stroke="${mute}" stroke-dasharray="6 5"/>`;
+    txt='직선이 수직입니다 → 세 번째 교점은 무한원점 O\n<b>결과 = O</b> (덧셈의 0 역할)';
+  }
+  g+=dot(st.P.x,yOf(st.P),ink,'P',10,-26,-12);
+  if(!st.dbl)g+=dot(st.Q.x,yOf(st.Q),ink,'Q',10,-26,-12);
+  g+=`<circle cx="${m.X(st.P.x)}" cy="${m.Y(yOf(st.P))}" r="5" fill="${pink}"/>`;
+  if(!st.dbl)g+=`<circle cx="${m.X(st.Q.x)}" cy="${m.Y(yOf(st.Q))}" r="5" fill="${pink}"/>`;
+  cs.innerHTML=g;
+  ro.innerHTML=`P = (${st.P.x.toFixed(2)}, ${yOf(st.P).toFixed(2)})`+(st.dbl?'':`\nQ = (${st.Q.x.toFixed(2)}, ${yOf(st.Q).toFixed(2)})`)+'\n'+txt;
+}
+const pt=e=>{const b=cs.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+cs.addEventListener('pointerdown',e=>{
+  const[px,py]=pt(e),m=view,d=p=>Math.hypot(m.X(p.x)-px,m.Y(yOf(p))-py);
+  st.drag=(st.dbl||d(st.P)<=d(st.Q))?'P':'Q';cs.setPointerCapture(e.pointerId);move(e);
+});
+function move(e){
+  if(!st.drag)return;const[px,py]=pt(e),m=view;
+  const x=Math.min(m.x1-0.05,Math.max(root+1e-4,m.ix(px)));
+  st[st.drag]={x,s:m.iy(py)>=0?1:-1};drawCurve();
+}
+cs.addEventListener('pointermove',move);
+cs.addEventListener('pointerup',()=>st.drag=null);
+const mA=document.getElementById('mAdd'),mD=document.getElementById('mDbl');
+mA.onclick=()=>{st.dbl=false;mA.setAttribute('aria-pressed','true');mD.setAttribute('aria-pressed','false');drawCurve()};
+mD.onclick=()=>{st.dbl=true;mD.setAttribute('aria-pressed','true');mA.setAttribute('aria-pressed','false');drawCurve()};
+const roC=new ResizeObserver(drawCurve);roC.observe(cs);
+
+/* ---------- 2. 유한체 ---------- */
+const p=17,a=2,b=2,G=[5,1];
+const md=n=>((n%p)+p)%p,inv=n=>{let r=1,e=p-2,x=md(n);while(e){if(e&1)r=r*x%p;x=x*x%p;e>>=1}return r};
+function add(P,Q){
+  if(!P)return Q;if(!Q)return P;
+  if(P[0]===Q[0]&&md(P[1]+Q[1])===0)return null;
+  const l=P[0]===Q[0]?md((3*P[0]*P[0]+a)*inv(2*P[1])):md((Q[1]-P[1])*inv(Q[0]-P[0]));
+  const x=md(l*l-P[0]-Q[0]);return[x,md(l*(P[0]-x)-P[1])];
+}
+const mul=k=>{let R=null;for(let i=0;i<k;i++)R=add(R,G);return R};
+const all=[];for(let x=0;x<p;x++)for(let y=0;y<p;y++)if(md(y*y-(x**3+a*x+b))===0)all.push([x,y]);
+const seq=[null];for(let k=1;k<=19;k++)seq.push(add(seq[k-1],G));
+const fs=document.getElementById('fs'),kIn=document.getElementById('k'),kv=document.getElementById('kv');
+function drawFF(){
+  const W=fs.clientWidth,H=fs.clientHeight;if(!W)return;
+  const k=+kIn.value,pad=W<520?26:34,S=Math.min(W,H)-pad*2,ox=(W-S)/2,oy=(H-S)/2,c=S/(p-1);
+  const X=x=>ox+x*c,Y=y=>oy+S-y*c,ink=css('--ink'),pink=css('--pink'),line=css('--line'),mute=css('--mute');
+  let g='';
+  for(let i=0;i<p;i++){g+=`<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(p-1)}" stroke="${line}" stroke-width=".6"/><line x1="${X(0)}" y1="${Y(i)}" x2="${X(p-1)}" y2="${Y(i)}" stroke="${line}" stroke-width=".6"/>`}
+  if(W>=520)for(let i=0;i<p;i+=4){g+=`<text x="${X(i)}" y="${Y(0)+18}" fill="${mute}" font-size="12" text-anchor="middle">${i}</text><text x="${X(0)-10}" y="${Y(i)+4}" fill="${mute}" font-size="12" text-anchor="end">${i}</text>`}
+  all.forEach(q=>g+=`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="5" fill="${line}"/>`);
+  let path='';for(let i=1;i<=k;i++){const q=seq[i];if(!q)continue;path+=(path?'L':'M')+X(q[0])+','+Y(q[1])}
+  g+=`<path d="${path}" fill="none" stroke="${ink}" stroke-width="1.2" opacity=".45"/>`;
+  for(let i=1;i<k;i++){const q=seq[i];if(q)g+=`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="5.5" fill="${ink}"/>`}
+  const q=seq[k];
+  if(q)g+=`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="11" fill="${pink}" stroke="${css('--bg')}" stroke-width="3"/>`;
+  g+=`<text x="${X(G[0])+10}" y="${Y(G[1])-10}" fill="${ink}" font-size="13" font-weight="600">G</text>`;
+  fs.innerHTML=g;
+  kv.innerHTML=q?`${k}·G = <span>(${q[0]}, ${q[1]})</span>`:`19·G = <span>O</span>`;
+}
+kIn.addEventListener('input',drawFF);
+const roF=new ResizeObserver(drawFF);roF.observe(fs);
+
+/* ---------- 3. ECDH ---------- */
+const sa=3,sb=7,PA=mul(sa),PB=mul(sb),SH=mul(sa*sb);
+const f2=P=>P?`(${P[0]}, ${P[1]})`:'O';
+const box=(x,y,w,h,t1,t2,hl)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${hl?'var(--pink)':'none'}" stroke="${hl?'var(--pink)':'currentColor'}" stroke-width="1.5"/><text x="${x+w/2}" y="${y+h/2-4}" text-anchor="middle" font-size="14" font-weight="600" fill="${hl?'#fff':'currentColor'}">${t1}</text><text x="${x+w/2}" y="${y+h/2+15}" text-anchor="middle" font-size="12.5" fill="${hl?'#fff':'currentColor'}">${t2}</text>`;
+document.getElementById('dh').innerHTML=`
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g style="color:var(--ink)" font-family="Inter,Noto Sans KR,sans-serif">
+<text x="100" y="24" text-anchor="middle" font-size="17" font-weight="600" fill="currentColor">Alice</text>
+<text x="660" y="24" text-anchor="middle" font-size="17" font-weight="600" fill="currentColor">Bob</text>
+${box(20,40,160,54,'개인키 a = '+sa,'비밀')}
+${box(580,40,160,54,'개인키 b = '+sb,'비밀')}
+${box(20,124,160,54,'aG = '+f2(PA),'공개키')}
+${box(580,124,160,54,'bG = '+f2(PB),'공개키')}
+<line x1="100" y1="94" x2="100" y2="122" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="660" y1="94" x2="660" y2="122" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="182" y1="140" x2="578" y2="140" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="578" y1="162" x2="182" y2="162" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="380" y="132" text-anchor="middle" font-size="12.5" fill="currentColor">aG 전송</text>
+<text x="380" y="180" text-anchor="middle" font-size="12.5" fill="currentColor">bG 전송</text>
+<rect x="300" y="200" width="160" height="44" rx="10" fill="none" stroke="var(--mute)" stroke-dasharray="5 4"/>
+<text x="380" y="220" text-anchor="middle" font-size="13" font-weight="600" fill="var(--mute)">도청자</text>
+<text x="380" y="236" text-anchor="middle" font-size="12" fill="var(--mute)">aG, bG만 봄</text>
+<line x1="380" y1="198" x2="380" y2="188" stroke="var(--mute)" stroke-dasharray="3 3"/>
+${box(20,256,160,60,'a·(bG) = '+f2(SH),'공유 비밀',1)}
+${box(580,256,160,60,'b·(aG) = '+f2(SH),'공유 비밀',1)}
+<line x1="100" y1="178" x2="100" y2="254" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="660" y1="178" x2="660" y2="254" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="380" y="292" text-anchor="middle" font-size="13" fill="currentColor">${sa}·${sb} = ${sa*sb} ≡ ${sa*sb%19} (mod 19) → 같은 점</text>
+</g>`;
+
+/* ---------- 4. 키 길이 ---------- */
+const ks=[[128,3072,256],[192,7680,384],[256,15360,521]];
+document.getElementById('bars').innerHTML=ks.map(([s,r,e])=>`<div class="bar"><div><b>${s}비트</b> 보안</div><div class="track"><div class="r" style="width:${r/15360*100}%">RSA ${r.toLocaleString()}</div><div class="e" style="width:max(${e/15360*100}%,7.5em)">ECC ${e}</div></div></div>`).join('');
+}
+</script>
+</body>
+</html>
